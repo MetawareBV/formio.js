@@ -46,9 +46,24 @@ export default class TextAreaComponent extends TextFieldComponent {
     return TextAreaComponent.schema();
   }
 
+  /**
+   * De editors die in een `div` wonen in plaats van in een `textarea`.
+   *
+   * 🔴 TipTap mount in een gewoon element en kan niet in een `textarea`. Dat zou ook met
+   * `wysiwyg: true` in het schema te regelen zijn, maar dan moet elk component dat `editor: 'tiptap'`
+   * aanzet dát tweede vlaggetje óók weten — precies het soort kennis dat je een applicatie later
+   * kwijtraakt. Zo is één vlag genoeg.
+   * @type {string[]}
+   */
+  static get ELEMENT_EDITORS() {
+    return ['tiptap'];
+  }
+
   get inputInfo() {
     const info = super.inputInfo;
-    info.type = this.component.wysiwyg ? 'div' : 'textarea';
+    const needsElement = this.component.wysiwyg
+      || TextAreaComponent.ELEMENT_EDITORS.includes(this.component.editor);
+    info.type = needsElement ? 'div' : 'textarea';
     if (this.component.rows) {
       info.attr.rows = this.component.rows;
     }
@@ -220,6 +235,24 @@ export default class TextAreaComponent extends TextFieldComponent {
               return editor;
             });
           break;
+        case 'tiptap':
+          this.addTipTap(element, settings, (newValue) => this.updateEditorValue(index, newValue))
+            .then((editor) => {
+              this.editors[index] = editor;
+              let dataValue = this.dataValue;
+              dataValue = (this.component.multiple && Array.isArray(dataValue)) ? dataValue[index] : dataValue;
+              editor.setHTML(this.setConvertedValue(dataValue, index));
+              // Alleen-lezen is hier een stand van de editor en geen aparte weergave: `renderElement`
+              // vervangt het veld al door `formio-editor-read-only-content` als `options.readOnly` staat,
+              // maar `disabled` (een bevroren veld in de bewerkstand) komt daar niet langs.
+              if (editor.setEditable) {
+                editor.setEditable(!(this.options.readOnly || this.disabled));
+              }
+              editorReady(editor);
+              return editor;
+            })
+            .catch((err) => console.warn(err));
+          break;
         default:
           super.attachElement(element, index);
           break;
@@ -318,6 +351,9 @@ export default class TextAreaComponent extends TextFieldComponent {
               break;
             case 'ckeditor':
               editor.data.set(this.setConvertedValue(value, index));
+              break;
+            case 'tiptap':
+              editor.setHTML(this.setConvertedValue(value, index));
               break;
           }
         }
@@ -634,7 +670,8 @@ export default class TextAreaComponent extends TextFieldComponent {
         });
         break;
       }
-      case 'quill': {
+      case 'quill':
+      case 'tiptap': {
         this.editorsReady[0]?.then(() => {
           this.editors[0].focus();
         }).catch((err) => {

@@ -2986,6 +2986,21 @@ export default class Component extends Element {
           ],
         },
       },
+      /**
+       * De opbouw die de TipTap-bundel meekrijgt als het schema er geen eigen heeft.
+       *
+       * Bewust klein: een melding is een bericht in een gesprek, geen document. De bundel bepaalt zelf welke
+       * uitbreidingen daarbij horen; dit zegt alleen wélke knoppen er in de balk staan en of afbeeldingen mogen.
+       *
+       * 🔴 `image: true` betekent hier <b>niet</b> dat er een knop bij komt. Het zegt dat een geplakte of
+       * gesleepte afbeelding blijft staan in plaats van te worden weggegooid. Zij komt als `data:`-URI binnen; de
+       * backend maakt daar een bijlage van en vervangt de `src` (changes/IMPROWARE_MIGRATIE_PLAN.md §8.26).
+       */
+      tiptap: {
+        toolbar: ['bold', 'italic', 'underline', 'strike', 'bulletList', 'orderedList', 'link'],
+        image: true,
+        placeholder: this.t(this.component.placeholder, { _userInput: true }),
+      },
       ace: {
         theme: 'ace/theme/xcode',
         maxLines: 12,
@@ -3197,6 +3212,72 @@ export default class Component extends Element {
   get shouldSanitizeValue() {
     // Sanitize value if sanitizing for the whole content is turned off
     return this.options?.sanitize !== false;
+  }
+
+  /**
+   * Hangt een TipTap-editor aan dit element.
+   *
+   * <p>Zelfde vorm als {@link #addQuill} en {@link #addAce}: de editor zelf zit <b>niet</b> in deze bundel maar
+   * wordt lui geladen als global, en de bron is per instantie te overschrijven met
+   * {@code options.editors.tiptap.src}. Zo kan een applicatie haar eigen opbouw meegeven — met de opmaakknoppen,
+   * de uitbreidingen en de stijl die daar al gebruikt worden — zonder dat formio die hoeft te kennen.
+   *
+   * <p>🔴 <b>De global levert een fabriek, geen klasse.</b> Anders dan Quill (`new Quill(element)`) verwacht
+   * TipTap een opbouw met uitbreidingen, en die hoort bij de applicatie en niet hier. De global moet daarom een
+   * `create(element, settings, onChange)` hebben die een object teruggeeft met ten minste:
+   *
+   * <ul>
+   *   <li>{@code setHTML(html)} — een waarde van buiten in de editor zetten;</li>
+   *   <li>{@code getHTML()} — de huidige inhoud;</li>
+   *   <li>{@code setEditable(boolean)} — alleen-lezen aan of uit;</li>
+   *   <li>{@code focus()};</li>
+   *   <li>{@code destroy()} — {@code TextArea.detach} roept dit aan voor élke editor.</li>
+   * </ul>
+   *
+   * <h3>🔴 De eeuwige wachtstand</h3>
+   *
+   * <p>{@code requireLibrary} kijkt éérst of de global er al is; staat hij er, dan wordt er niets geladen. Een
+   * applicatie die TipTap toch al in huis heeft, zet hem dus gewoon zelf klaar en betaalt niets extra's.
+   *
+   * <p>Maar staat hij er <b>niet</b> en is er ook geen {@code src}, dan injecteert {@code requireLibrary}
+   * letterlijk {@code undefined/tiptap.js}, krijgt een 404, en <b>peilt daarna eeuwig door zonder ooit te
+   * verwerpen</b>. Je ziet dan een leeg vak en verder niets — geen foutmelding, geen spoor. Precies waar het
+   * {@code datetime}-component ooit op strandde met flatpickr. Vandaar de controle hieronder, vóór het aanroepen:
+   * zonder global én zonder bron is dit meteen een fout in plaats van een stilte.
+   * @param {HTMLElement} element - het element waar de editor in komt
+   * @param {object} settings - de opbouw, uit `wysiwygDefault.tiptap` of uit het schema
+   * @param {Function} onChange - aangeroepen met de nieuwe HTML bij elke wijziging
+   * @returns {Promise<object>} de editor
+   */
+  addTipTap(element, settings, onChange) {
+    settings = _.merge(
+      {},
+      this.wysiwygDefault.tiptap || {},
+      _.get(this.options, 'editors.tiptap.settings', {}),
+      settings || {},
+    );
+    const globalName = _.get(this.options, 'editors.tiptap.global', 'FormioTipTap');
+    const configuredSrc = _.get(this.options, 'editors.tiptap.src', null);
+    const src = configuredSrc || (Formio.cdn && Formio.cdn.tiptap ? `${Formio.cdn.tiptap}/tiptap.js` : null);
+    if (!_.get(window, globalName) && !src) {
+      return Promise.reject(new Error(
+        `TipTap: window.${globalName} bestaat niet en er is geen options.editors.tiptap.src of Formio.cdn.tiptap. `
+        + 'De applicatie moet de bundel klaarzetten of een bron opgeven.',
+      ));
+    }
+    return Formio.requireLibrary('tiptap', globalName, src, true).then(() => {
+      const factory = window[globalName];
+      if (!factory || typeof factory.create !== 'function') {
+        throw new Error(
+          `TipTap: window.${globalName}.create ontbreekt. De bundel is niet geladen of heet anders; `
+          + 'zie options.editors.tiptap.src en .global.',
+        );
+      }
+      if (!element.parentNode) {
+        return Promise.reject();
+      }
+      return factory.create(element, settings, onChange);
+    });
   }
 
   addAce(element, settings, onChange) {

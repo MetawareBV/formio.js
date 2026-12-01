@@ -44,6 +44,9 @@ export default [
         { label: 'ACE', value: 'ace' },
         { label: 'CKEditor', value: 'ckeditor' },
         { label: 'Quill', value: 'quill' },
+        // Niet meegeleverd maar lui geladen uit de applicatie — zie Component.addTipTap. Staat de bundel er
+        // niet, dan meldt de console dat; het veld valt dan terug op een leeg vak.
+        { label: 'TipTap', value: 'tiptap' },
       ]
     },
     weight: 415
@@ -250,6 +253,10 @@ export default [
           { '===': [
             { var: 'data.editor' },
             'quill'
+          ] },
+          { '===': [
+            { var: 'data.editor' },
+            'tiptap'
           ] },
         ]
       }

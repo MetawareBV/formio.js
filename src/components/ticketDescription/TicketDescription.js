@@ -7,10 +7,23 @@ import TextAreaComponent from '../textarea/TextArea';
  * aangewezen sleutel. Anders dan het onderwerp is de omschrijving <b>niet verplicht</b>: een
  * meldingssoort die het met een onderwerp en een paar keuzevelden afkan is een geldige inrichting.
  *
- * <p>De waarde gaat naar de kolom {@code description} van de melding. Dat is een gewone tekstkolom;
- * een auteur die hier opmaak in wil, zet de editor van het tekstvlak aan en krijgt dan HTML in die
- * kolom — zichtbaar in de lijstweergave als platte tekst met tags erin. Beter: opmaak overlaten aan
- * losse velden in het ontwerp.
+ * <p>De waarde gaat naar de kolom {@code description} van de melding.
+ *
+ * <h3>🔴 Rich text, met TipTap (2026-12-01)</h3>
+ *
+ * <p>Tot vandaag was dit een gewoon tekstvlak, met in deze javadoc de raad om opmaak aan losse velden over te
+ * laten. Die raad is achterhaald door de bron: gemigreerde meldingen uit Domino dragen <b>rich text met
+ * afbeeldingen</b> in {@code callDescription}, en die stonden als ruwe HTML in beeld zodra iemand de bewerkstand
+ * opende. Zie {@code changes/IMPROWARE_MIGRATIE_PLAN.md} §8.26.
+ *
+ * <p>Vandaar {@code editor: 'tiptap'}. Dat is één vlag en meer niet: {@code TextArea} regelt de rest, en de
+ * TipTap-bundel zelf komt uit de applicatie ({@code Component.addTipTap}) en niet uit deze fork. Een ándere
+ * applicatie die rich text wil, zet dezelfde vlag op haar eigen tekstvlak — daar is deze editor een
+ * mogelijkheid voor iedereen en geen eigenschap van de melding.
+ *
+ * <p><b>Afbeeldingen mogen, zonder knop.</b> Plakken en slepen werkt; er komt dan een {@code data:}-URI in de
+ * tekst, en de backend maakt daar een bijlage van en vervangt de {@code src}. Een knop zou een
+ * bestandskiezer vragen die hier geen plek heeft om naartoe te uploaden.
  */
 export default class TicketDescriptionComponent extends TextAreaComponent {
   static schema(...extend) {
@@ -20,6 +33,7 @@ export default class TicketDescriptionComponent extends TextAreaComponent {
         label: 'Omschrijving',
         key: 'description',
         rows: 5,
+        editor: 'tiptap',
       },
       ...extend,
     );
