@@ -49,6 +49,7 @@ import ColorPickerComponent from './colorpicker/ColorPicker';
 import ImageComponent from './image/Image';
 import TitleComponent from './title/Title';
 import LocationComponent from './location/Location';
+import CalendarComponent from './calendar/Calendar';
 import WorkflowComponent from './workflow/Workflow';
 import WorkflowHistoryComponent from './workflowHistory/WorkflowHistory';
 import WorkflowStatesComponent from './workflowStates/WorkflowStates';
@@ -117,6 +118,7 @@ export default {
   image: ImageComponent,
   title: TitleComponent,
   location: LocationComponent,
+  calendar: CalendarComponent,
   workflow: WorkflowComponent,
   workflowHistory: WorkflowHistoryComponent,
   workflowStates: WorkflowStatesComponent,
